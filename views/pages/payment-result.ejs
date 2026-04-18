@@ -1,0 +1,132 @@
+<div class="max-w-lg mx-auto">
+  <% if (resultType === 'success') { %>
+  <!-- 付款成功 -->
+  <div class="text-center py-8">
+    <div class="text-5xl mb-4">&#10003;</div>
+    <h1 class="text-2xl font-bold text-green-600 mb-2" style="font-family: 'Noto Serif TC', serif;">付款成功</h1>
+    <p class="text-text-secondary mb-6"><%= message %></p>
+    <% if (order) { %>
+    <div class="bg-white rounded-2xl shadow-sm p-5 text-left mb-6">
+      <p class="text-sm text-text-secondary">訂單編號：<span class="font-medium text-text-primary"><%= order.order_no %></span></p>
+      <p class="text-lg font-bold text-rose-primary mt-2">NT$ <%= order.total_amount.toLocaleString() %></p>
+    </div>
+    <% } %>
+    <a href="/orders" class="inline-block bg-rose-primary text-white px-8 py-3 rounded-full font-medium hover:bg-rose-dark transition-colors">查看訂單</a>
+  </div>
+
+  <% } else if (resultType === 'atm') { %>
+  <!-- ATM 待繳費 -->
+  <h1 class="text-2xl font-bold text-text-primary mb-2" style="font-family: 'Noto Serif TC', serif;">ATM 轉帳資訊</h1>
+  <p class="text-text-secondary mb-6"><%= message %></p>
+  <div class="bg-white rounded-2xl shadow-sm p-6 mb-4">
+    <div class="space-y-3">
+      <div class="flex justify-between">
+        <span class="text-sm text-text-secondary">銀行代碼</span>
+        <span class="font-bold text-text-primary"><%= paymentInfo.bankCode %></span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-sm text-text-secondary">虛擬帳號</span>
+        <span class="font-bold text-text-primary tracking-widest"><%= paymentInfo.vAccount %></span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-sm text-text-secondary">繳費截止</span>
+        <span class="text-text-primary"><%= paymentInfo.expireDate %></span>
+      </div>
+      <% if (order) { %>
+      <div class="flex justify-between border-t pt-3 mt-3">
+        <span class="text-sm text-text-secondary">應繳金額</span>
+        <span class="font-bold text-rose-primary">NT$ <%= order.total_amount.toLocaleString() %></span>
+      </div>
+      <% } %>
+    </div>
+  </div>
+  <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+    <p class="text-sm text-amber-700">轉帳完成後，請點下方按鈕確認付款狀態。</p>
+  </div>
+  <% if (order) { %>
+  <button id="check-btn" onclick="checkPayment('<%= order.id %>')"
+    class="w-full bg-rose-primary text-white py-3 rounded-full font-medium hover:bg-rose-dark transition-colors mb-3">
+    查詢付款狀態
+  </button>
+  <% } %>
+  <a href="/orders" class="block text-center text-sm text-text-secondary hover:text-text-primary transition-colors">返回訂單列表</a>
+
+  <% } else if (resultType === 'cvs') { %>
+  <!-- CVS 超商待繳費 -->
+  <h1 class="text-2xl font-bold text-text-primary mb-2" style="font-family: 'Noto Serif TC', serif;">超商繳費資訊</h1>
+  <p class="text-text-secondary mb-6"><%= message %></p>
+  <div class="bg-white rounded-2xl shadow-sm p-6 mb-4">
+    <div class="space-y-3">
+      <div class="flex justify-between">
+        <span class="text-sm text-text-secondary">繳費代碼</span>
+        <span class="font-bold text-text-primary tracking-widest"><%= paymentInfo.paymentNo %></span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-sm text-text-secondary">繳費截止</span>
+        <span class="text-text-primary"><%= paymentInfo.expireDate %></span>
+      </div>
+      <% if (order) { %>
+      <div class="flex justify-between border-t pt-3 mt-3">
+        <span class="text-sm text-text-secondary">應繳金額</span>
+        <span class="font-bold text-rose-primary">NT$ <%= order.total_amount.toLocaleString() %></span>
+      </div>
+      <% } %>
+    </div>
+  </div>
+  <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+    <p class="text-sm text-amber-700">請前往超商（7-11、全家等）輸入繳費代碼完成付款。</p>
+  </div>
+  <% if (order) { %>
+  <button id="check-btn" onclick="checkPayment('<%= order.id %>')"
+    class="w-full bg-rose-primary text-white py-3 rounded-full font-medium hover:bg-rose-dark transition-colors mb-3">
+    查詢付款狀態
+  </button>
+  <% } %>
+  <a href="/orders" class="block text-center text-sm text-text-secondary hover:text-text-primary transition-colors">返回訂單列表</a>
+
+  <% } else { %>
+  <!-- 付款失敗 -->
+  <div class="text-center py-8">
+    <div class="text-5xl mb-4">&#10007;</div>
+    <h1 class="text-2xl font-bold text-red-500 mb-2" style="font-family: 'Noto Serif TC', serif;">付款失敗</h1>
+    <p class="text-text-secondary mb-6"><%= message %></p>
+    <a href="/orders" class="inline-block bg-rose-primary text-white px-8 py-3 rounded-full font-medium hover:bg-rose-dark transition-colors">返回訂單列表</a>
+  </div>
+  <% } %>
+
+  <div id="status-msg" class="hidden mt-4 text-center text-sm font-medium"></div>
+</div>
+
+<script>
+async function checkPayment(orderId) {
+  const btn = document.getElementById('check-btn');
+  const msg = document.getElementById('status-msg');
+  btn.disabled = true;
+  btn.textContent = '查詢中…';
+  msg.className = 'mt-4 text-center text-sm font-medium';
+
+  try {
+    const token = localStorage.getItem('token');
+    const res = await fetch('/payment/query/' + orderId, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+    });
+    const data = await res.json();
+
+    if (data.data && data.data.status === 'paid') {
+      msg.textContent = '付款已確認！頁面將跳轉至訂單列表…';
+      msg.classList.add('text-green-600');
+      setTimeout(() => { window.location.href = '/orders'; }, 2000);
+    } else {
+      msg.textContent = '尚未收到付款確認，請完成繳費後再試。';
+      msg.classList.add('text-amber-600');
+      btn.disabled = false;
+      btn.textContent = '查詢付款狀態';
+    }
+  } catch {
+    msg.textContent = '查詢失敗，請稍後再試。';
+    msg.classList.add('text-red-500');
+    btn.disabled = false;
+    btn.textContent = '查詢付款狀態';
+  }
+}
+</script>
